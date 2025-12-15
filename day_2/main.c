@@ -71,19 +71,44 @@ long long validate_id_dupe(id_t *id)
     return id_val;
 }
 
-long long validate_id_any(id_t *id)
+bool same(const int *a, const int *b, const int length)
 {
-    if (!id) return 0;
-    for (int i = 1; i < id->length / 2; i++)
+    for (int i = 0; i < length; i++)
+        if (a[i] != b[i])
+            return false;
+    return true;
+}
+
+bool validate_id_any(id_t *id)
+{
+    if (!id) return true;
+
+    bool is_valid = true;
+    for (int divs = 2; divs <= id->length; divs++)
     {
-        // [0,i), [i, i + i)
+        if (id->length % divs != 0) continue;
+
+        is_valid = false;
+        const int div_length = id->length / divs;
+        for (int comps = 1; comps < divs; comps++)
+        {
+            const int *to_comp = id->num_at + (comps * div_length);
+            if (!same(id->num_at, to_comp, div_length))
+            {
+                is_valid = true;
+            }
+        }
+
+        if (!is_valid) break;
     }
+    return is_valid;
 }
 
 long long process_range(const range_t *range)
 {
-    // printf("\ntesting range (%lld - %lld)\n", range->start.as_number, range->end.as_number);
+    printf("\ntesting range (%lld - %lld)\n", range->start, range->end);
     long long total = 0;
+    long long total_any = 0;
 
     id_t id = {range->start, buff, 0};
     long long test = 0;
@@ -91,9 +116,14 @@ long long process_range(const range_t *range)
     while(arrayify(&id) <= range->end)
     {
         total += validate_id_dupe(&id);
+        if (!validate_id_any(&id))
+        {
+            total_any += id.as_number;
+            printf("    id %lld is invalid!\n", id.as_number);
+        }
         id.as_number++;
     }
-    return total;
+    return total_any;
 }
 
 void process_input(const char *filepath, range_t *ranges)
@@ -106,13 +136,13 @@ void process_input(const char *filepath, range_t *ranges)
 
     int curr_char = 0;
     int ranges_index = 0;
-    while ((curr_char = fgetc(infile)) != EOF)
+    while ((curr_char = fgetc(infile)))
     {
         if (curr_char == '-')
         {
             start = false;
         }
-        else if (curr_char == ',' || curr_char == '\n')
+        else if (curr_char == ',' || curr_char == '\n' || curr_char == EOF)
         {
             range_t *range = &ranges[ranges_index++];
             range->start = long_from_nums(buff, start_length);
@@ -121,6 +151,10 @@ void process_input(const char *filepath, range_t *ranges)
             start_length = 0;
             end_length   = 0;
             total_ranges++;
+            if (curr_char == EOF)
+            {
+                break;
+            }
         }
         else if (curr_char >= '0' && curr_char <= '9')
         {
@@ -138,6 +172,11 @@ int main(int argc, const char *argv[])
         printf("usage: day_2 input.txt\n");
     }
     range_t ranges[100];
+
+    id_t test_id = {12341234, buff, 8};
+    arrayify(&test_id);
+    bool test = validate_id_any(&test_id);
+    printf("%lld result: %d\n\n", test_id.as_number, test);
 
     process_input(argv[1], ranges);
 
